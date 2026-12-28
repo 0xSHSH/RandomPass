@@ -1,181 +1,166 @@
-const inputSlider = document.querySelector("[data-lengthSlider]");
-const lengthDisplay = document.querySelector("[data-lengthNumber]");
+"use strict";
+const sets = [
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+  "abcdefghijklmnopqrstuvwxyz",
+  "0123456789",
+  '~`!@#$%^&*()_-+={[}]|:;"<,>.?/',
+];
 
-const passwordDisplay = document.querySelector("[data-passwordDisplay]");
-const copyBtn = document.querySelector("[data-copy]");
-const copyMsg = document.querySelector("[data-copyMsg]");
-const uppercaseCheck = document.querySelector("#uppercase");
-const lowercaseCheck = document.querySelector("#lowercase");
-const numbersCheck = document.querySelector("#numbers");
-const symbolsCheck = document.querySelector("#symbols");
-const indicator = document.querySelector("[data-indicator]");
-const generateBtn = document.querySelector(".generateButton");
-const allCheckBox = document.querySelectorAll("input[type=checkbox]");
-const symbols = '~`!@#$%^&*()_-+={[}]|:;"<,>.?/';
-
-//satrting
-let password = "";
-let passLength = 10;
-let checkCount = 0;
-
-handleSlider();
-setIndictor("#ccc");
-
-function handleSlider() {
-  inputSlider.value = passLength;
-  lengthDisplay.innerText = passLength;
-
-  const min = inputSlider.min;
-  const max = inputSlider.max;
-  inputSlider.style.backgroundSize =
-    ((passLength - min) * 100) / (max - min) + "$ 100%";
-}
-
-function setIndictor(color) {
-  indicator.style.backgroundColor = color;
-  indicator.style.boxShadow = `0px 0px 12px 1px ${color}`;
-}
-
-function getRandomInt(min, max) {
-  return Math.floor(Math.random() * (max - min)) + min;
-}
-
-function generateRandomNo() {
-  return getRandomInt(0, 9);
-}
-function generateUpperCase() {
-  return String.fromCharCode(getRandomInt(65, 91));
-}
-
-function generateLowerCase() {
-  return String.fromCharCode(getRandomInt(97,123));
-}
-function generateSymbol() {
-  const randNum = getRandomInt(0, symbols.length);
-  return symbols.charAt(randNum);
-}
-
-function calcStrength() {
-  let hasUpper = false;
-  let hasLower = false;
-  let hasNum = false;
-  let hasSym = false;
-  if (uppercaseCheck.checked) hasUpper = true;
-  if (lowercaseCheck.checked) hasLower = true;
-  if (numbersCheck.checked) hasNum = true;
-  if (symbolsCheck.checked) hasSym = true;
-
-  if (hasUpper && hasLower && (hasNum || hasSym) && passLength >= 8) {
-    setIndictor("#0f0");
-  } else if ((hasLower || hasUpper) && (hasNum || hasSym) && passLength >= 6) {
-    setIndictor("#ff0");
-  } else {
-    setIndictor("#f00");
+// Count valid strings by inclusion-exclusion, keeping integer precision.
+function possibilities(groups, n) {
+  let count = 0n;
+  for (let mask = 0; mask < 2 ** groups.length; mask++) {
+    let size = 0,
+      sign = 1n;
+    groups.forEach((g, i) => {
+      if (mask & (1 << i)) size += g.length;
+      else sign = -sign;
+    });
+    count += sign * BigInt(size) ** BigInt(n);
   }
+  return count;
 }
-
-async function copyContent() {
-  try {
-    await navigator.clipboard.writeText(passwordDisplay.value);
-    copyMsg.innerText = "copied";
-  } catch (e) {
-    copyMsg.innerText = "failed";
+function generate(groups, n) {
+  if (
+    !groups.length ||
+    !Number.isInteger(n) ||
+    n < groups.length ||
+    n > 128 ||
+    groups.some((g) => !g.length)
+  )
+    throw Error("Invalid settings");
+  const alphabet = groups.join("");
+  const limit = 256 - (256 % alphabet.length);
+  const bytes = new Uint8Array(512);
+  // Reject incomplete byte buckets, then reject strings missing a required class.
+  for (let attempt = 0; attempt < 512; attempt++) {
+    let value = "";
+    crypto.getRandomValues(bytes);
+    for (const byte of bytes) {
+      if (byte < limit) value += alphabet[byte % alphabet.length];
+      if (value.length === n) break;
+    }
+    if (
+      value.length === n &&
+      groups.every((g) => Array.from(value).some((c) => g.includes(c)))
+    )
+      return value;
   }
-  //make copy span visible
-  copyMsg.classList.add("active");
-
-  setTimeout(() => {
-    copyMsg.classList.remove("active");
-  }, 2000);
+  throw Error("Generation unavailable");
 }
-
-function shufflePassword(array) {
-  //fidher vase method
-  for (let i = array.length - 1; i > 0; i--) {
-    //random j,find out using random function
-    const j = Math.floor(Math.random() * (i + 1));
-    //swap number at i index andj index
-    const temp = array[i];
-    array[i] = array[j];
-    array[j] = temp;
+function start() {
+  const el = (id) => document.getElementById(id);
+  const checks = [...document.querySelectorAll("#groups input")],
+    skip = document.querySelector("#avoid input"),
+    slider = el("length"),
+    result = el("result"),
+    meter = document.querySelector("meter");
+  let secret = "",
+    hidden = false,
+    mode = "standard",
+    revision = 0;
+  function display() {
+    result.value = hidden ? "•".repeat(secret.length) : secret;
+    el("mask").textContent = hidden ? "Show" : "Hide";
+    el("copy").disabled = el("clear").disabled = el("mask").disabled = !secret;
   }
-  let str = "";
-  array.forEach((el) => (str += el));
-  return str;
+  function clear() {
+    revision++;
+    secret = "";
+    display();
+    meter.value = 0;
+    el("strength").textContent = "";
+    el("status").textContent = "";
+  }
+  function roll() {
+    clear();
+    const groups = sets
+      .filter((s, i) => checks[i].checked)
+      .map((s) => (skip.checked ? s.replace(/[0O1Il|]/g, "") : s));
+    slider.min = String(Math.max(1, groups.length));
+    const n = Number(slider.value);
+    el("count").textContent = n;
+    if (!groups.length) {
+      el("status").textContent = "Choose at least one character group.";
+      return;
+    }
+    try {
+      secret = generate(groups, n);
+      const bits = Math.floor(Math.log2(Number(possibilities(groups, n))));
+      meter.value = bits;
+      el("strength").textContent =
+        bits +
+        " bits · " +
+        (bits < 60 ? "Short" : bits < 100 ? "Moderate" : "Strong");
+      el("status").textContent =
+        bits < 60 ? "Low randomness. Use a longer password if allowed." : "";
+      display();
+    } catch {
+      clear();
+      el("status").textContent = "Generation failed. Check Web Crypto support.";
+    }
+  }
+  function preset(name) {
+    mode = name;
+    for (const id of ["standard", "readable", "pin"])
+      el(id).setAttribute("aria-pressed", id === name);
+    el("groups").hidden = el("avoid").hidden = name === "pin";
+    checks.forEach(
+      (input, i) =>
+        (input.checked =
+          name === "pin" ? i === 2 : name === "standard" || i !== 3),
+    );
+    skip.checked = name === "readable";
+    slider.max = name === "pin" ? 12 : 128;
+    slider.value = name === "pin" ? 6 : 20;
+    roll();
+  }
+  for (const id of ["standard", "readable", "pin"])
+    el(id).onclick = () => preset(id);
+  for (const input of [...checks, skip])
+    input.onchange = () => {
+      if (mode === "readable") {
+        mode = "standard";
+        el("readable").setAttribute("aria-pressed", false);
+        el("standard").setAttribute("aria-pressed", true);
+      }
+      roll();
+    };
+  slider.oninput = roll;
+  el("roll").onclick = roll;
+  el("clear").onclick = () => {
+    clear();
+    el("status").textContent = "Result cleared. Clipboard unchanged.";
+  };
+  el("mask").onclick = () => {
+    hidden = !hidden;
+    display();
+  };
+  el("theme").onclick = () =>
+    (el("theme").textContent = document.body.classList.toggle("light")
+      ? "Dark mode"
+      : "Light mode");
+  el("copy").onclick = async () => {
+    const current = revision;
+    try {
+      await navigator.clipboard.writeText(secret);
+      if (current === revision)
+        el("status").textContent =
+          "Copied. Clipboard history may retain this value.";
+    } catch {
+      if (current === revision) {
+        if (!hidden) {
+          result.focus();
+          result.select();
+        }
+        el("status").textContent = hidden
+          ? "Show the result to copy manually."
+          : "Selected. Use your device’s Copy command.";
+      }
+    }
+  };
+  preset("standard");
 }
-
-function handleCheckBoxChange() {
-  checkCount = 0;
-  allCheckBox.forEach((checkbox) => {
-    if (checkbox.checked) checkCount++;
-  });
-
-  //special condition
-  if (passLength < checkCount) {
-    passLength = checkCount;
-    handleSlider();
-  }
-}
-
-allCheckBox.forEach((checkbox) => {
-  checkbox.addEventListener("change", handleCheckBoxChange);
-});
-
-inputSlider.addEventListener("input", (e) => {
-  passLength = e.target.value;
-  handleSlider();
-});
-
-copyBtn.addEventListener("click", () => {
-  if (passwordDisplay.value) {
-    copyContent();
-  }
-});
-
-generateBtn.addEventListener("click", () => {
-  //none of the checkbox are selected
-  if (checkCount == 0) {
-    return;
-  }
-  if (passLength < checkCount) {
-    passLength = checkCount;
-    handleSlider();
-  }
-
-  // let's start the jouney to find new password
-  console.log("Starting the Journey");
-  //remove old password
-  password = "";
-
-  let funcArr = [];
-
-  if (uppercaseCheck.checked) funcArr.push(generateUpperCase);
-
-  if (lowercaseCheck.checked) funcArr.push(generateLowerCase);
-
-  if (numbersCheck.checked) funcArr.push(generateRandomNo);
-
-  if (symbolsCheck.checked) funcArr.push(generateSymbol);
-
-  //compulsory addition
-  for (let i = 0; i < funcArr.length; i++) {
-    password += funcArr[i]();
-  }
-  console.log("Compulsory adddition done");
-
-  //remaining adddition
-  for (let i = 0; i < passLength - funcArr.length; i++) {
-    let randIndex = getRandomInt(0, funcArr.length);
-    console.log("randIndex" + randIndex);
-    password += funcArr[randIndex]();
-  }
-  console.log("Remaining adddition done");
-  //shuffle the password
-  password = shufflePassword(Array.from(password));
-  console.log("Shuffling done");
-  //show in UI
-  passwordDisplay.value = password;
-  console.log("UI adddition done");
-  //calculate strength
-  calcStrength();
-});
+if (typeof document !== "undefined") start();
+if (typeof module !== "undefined")
+  module.exports = { generate, possibilities, sets };

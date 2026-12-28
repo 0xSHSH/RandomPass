@@ -1,80 +1,82 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=League+Spartan:wght@100;200;300;400;600&display=swap"
-      rel="stylesheet"
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"
     />
-    <title>Pass generator</title>
-    <link rel="stylesheet" href="passgen.css">
-</head>
-<body>
-    
-    <div class="container">
-
-        <h1>Password Generator</h1>
-
-        <div class="display-container">
-
-            <input readonly placeholder="Password" class="display" data-passwordDisplay>
-
-            <button class="copyBtn" data-copy>
-                <span class="tooltip" data-copyMsg></span>
-                <img src="copy.svg" alt="copy" width="23" height="23">
-            </button>
-
+    <title>RandomPass · Local password generator</title>
+    <link rel="icon" href="key.svg" />
+    <link rel="stylesheet" href="passgen.css" />
+    <script defer src="passgen.js"></script>
+  </head>
+  <body>
+    <header>
+      <img src="key.svg" alt="" width="36" /><strong>RandomPass</strong
+      ><button id="theme">Light mode</button>
+    </header>
+    <main>
+      <div class="intro">
+        <small>01 / SECURITY TOOLS</small>
+        <h1>Make it <br />random<span>.</span></h1>
+        <p>
+          Create a unique password for each login, right here on your device.
+        </p>
+        <div class="art" aria-hidden="true">
+          <i></i><i></i><i></i><img src="key.svg" width="84" alt="" />
         </div>
-
-
-        <div class="input-container">
-
-            <!--password length section-->
-            <div class="length-container">
-                <p>Password Length</p>
-                <p data-lengthNumber>0</p>
-            </div>
-            
-            <!--slider-->
-            <input type="range" min="1" max="20" class="slider" step="1" data-lengthSlider>
-
-            <!-- checkboxes-->
-            <div class="check">
-                <input type="checkbox" id="uppercase">
-                <label for="uppercase">Includes Uppercase letters</label>
-            </div>
-
-            <div class="check">
-                <input type="checkbox" id="lowercase">
-                <label for="lowercase">Includes Lowercase letters</label>
-            </div>
-
-            <div class="check">
-                <input type="checkbox" id="numbers">
-                <label for="numbers">Includes Numbers </label>
-            </div>
-
-            <div class="check">
-                <input type="checkbox" id="symbols">
-                <label for="symbols">Includes Symbols </label>
-            </div>
-
-            <!-- strength section-->
-            <div class="strength-container">
-                <p>Strength</p>
-                <div class="indicator" data-indicator></div>
-            </div>
-
-            <!-- generate password-->
-            <button class="generateButton">Generate Password</button>
-
+      </div>
+      <section aria-label="Generator">
+        <div class="row">
+          <small>YOUR RESULT</small><button id="mask">Hide</button
+          ><button id="clear">Clear</button>
         </div>
-
-    </div>
-    <script src="passgen.js"></script>
-</body>
+        <textarea
+          id="result"
+          rows="2"
+          readonly
+          spellcheck="false"
+          autocomplete="off"
+          aria-label="Generated value"
+        ></textarea>
+        <div class="row">
+          <meter
+            min="0"
+            max="128"
+            low="60"
+            high="100"
+            optimum="120"
+            value="0"
+          ></meter
+          ><output id="strength"></output>
+        </div>
+        <div class="actions">
+          <button id="roll">↻ &nbsp; Generate</button
+          ><button id="copy">Copy</button>
+        </div>
+        <div role="status" id="status"></div>
+        <div class="modes">
+          <button id="standard">Password</button
+          ><button id="readable">Readable</button><button id="pin">PIN</button>
+        </div>
+        <label class="row" for="length">Length <b id="count"></b></label
+        ><input id="length" type="range" min="1" max="128" value="20" />
+        <div id="groups">
+          <label><input type="checkbox" checked />Uppercase</label
+          ><label><input type="checkbox" checked />Lowercase</label
+          ><label><input type="checkbox" checked />Numbers</label
+          ><label><input type="checkbox" checked />Symbols</label>
+        </div>
+        <label id="avoid"
+          ><input type="checkbox" />Skip lookalikes
+          <code>0 O 1 I l |</code></label
+        >
+      </section>
+    </main>
+    <footer>
+      Built by Shanmukh Sharma <span>Local generation · No saved history</span>
+    </footer>
+  </body>
 </html>
