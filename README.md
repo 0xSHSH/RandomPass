@@ -39,3 +39,10 @@ python browser.py
 ~~~
 
 The Node suite covers all 15 nonempty character selections, length boundaries, invalid settings, output counts and digit 9. Chromium checks both layouts, PIN and readable presets, hiding, clipboard failure and clearing. Screenshots are generated in screens/ using disposable test values.
+
+
+---
+
+If you found this repository useful, you can support [Shanmukh Sharma’s open-source work](https://buymeacoffee.com/shanmukhsharma).
+
+[![Buy me a coffee](https://img.shields.io/badge/Buy_me_a_coffee-FFDD00?style=flat-square&logo=buymeacoffee&logoColor=000000)](https://buymeacoffee.com/shanmukhsharma)
